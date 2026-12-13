@@ -1,0 +1,21 @@
+# Dependencies & build output
+node_modules/
+dist/
+.astro/
+.wrangler/
+
+# Environment variables & local secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Logs & OS artifacts
+*.log
+.DS_Store
+Thumbs.db
+
+# Legacy folders if still present locally from Docker
+/app/
+/public_html/
+/docs/
