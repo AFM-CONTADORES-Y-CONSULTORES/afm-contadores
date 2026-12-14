@@ -1,0 +1,28 @@
+.acciones {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.btnLimpiar {
+  padding: 12px 18px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-secundario-dark);
+  font: 600 0.875rem/1.4 var(--font-sans);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.btnLimpiar:hover {
+  background: var(--color-secundario-light);
+}
+
+.nota {
+  margin-top: 16px;
+  font-size: 0.75rem;
+  color: var(--color-secundario-dark);
+  line-height: 1.5;
+}

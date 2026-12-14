@@ -1,0 +1,100 @@
+---
+import type { ArticleSummary } from '@/lib/articles';
+import { extractVisibleSummary } from '@/lib/articles-content';
+import { formatFechaEs } from '@/lib/dates';
+
+interface Props {
+  novedades: ArticleSummary[];
+  adminAutenticado: boolean;
+}
+
+const { novedades, adminAutenticado } = Astro.props;
+---
+<section id="novedades" class="art-novedades" aria-labelledby="novedades-titulo">
+  <div class="contenedor">
+    <div class="art-novedades-encabezado">
+      <div class="art-novedades-titulos">
+        <h2 id="novedades-titulo">Novedades</h2>
+        <p class="art-novedades-subtitulo">
+          Artículos, normativas vigentes y guías prácticas publicadas por nuestros expertos
+          contables.
+        </p>
+      </div>
+      {adminAutenticado && (
+        <a class="art-gestionar-link" href="/admin/articulos">
+          <span>Gestionar artículos</span>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path>
+          </svg>
+        </a>
+      )}
+    </div>
+
+    {novedades.length > 0 ? (
+      <div
+        class="art-tarjetas"
+        tabindex="0"
+        role="region"
+        aria-label="Artículos publicados; desplaza para ver más"
+      >
+        {novedades.map((articulo) => {
+          const resumenTarjeta = extractVisibleSummary(articulo.resumen, articulo.contenidoHtml);
+          const fechaTarjeta = articulo.publicadoEn ?? articulo.creadoEn;
+          return (
+            <article class="art-tarjeta">
+              {articulo.imagen && (
+                <img
+                  class="art-tarjeta-imagen"
+                  src={articulo.imagen}
+                  alt={articulo.titulo}
+                  loading="lazy"
+                />
+              )}
+              <div class="art-tarjeta-cuerpo">
+                <div class="art-tarjeta-metadatos">
+                  <span>
+                    <img
+                      class="art-icono"
+                      src="/assets/img/articulos/calendario-tarjeta.svg"
+                      alt=""
+                      width="14"
+                      height="14"
+                    />
+                    {formatFechaEs(fechaTarjeta)}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{articulo.autor}</span>
+                </div>
+                <h3>{articulo.titulo}</h3>
+                {resumenTarjeta && <p>{resumenTarjeta}</p>}
+              </div>
+              <a class="art-leer" href={`/articulos/${encodeURIComponent(articulo.slug)}`}>
+                Leer artículo
+                <img
+                  class="art-icono"
+                  src="/assets/img/articulos/leer.svg"
+                  alt=""
+                  width="12"
+                  height="12"
+                />
+              </a>
+            </article>
+          );
+        })}
+      </div>
+    ) : (
+      <p class="art-vacio">Pronto compartiremos nuevas publicaciones.</p>
+    )}
+  </div>
+</section>

@@ -1,0 +1,18 @@
+.hcaptchaWrapper {
+  margin-top: 4px;
+}
+
+.avisoConfig {
+  padding: 12px 14px;
+  border-left: 4px solid #b45309;
+  border-radius: 6px;
+  background: #fffbeb;
+  color: #78350f;
+  font-size: 0.85rem;
+  margin-bottom: 16px;
+}
+
+.btnEnviando {
+  opacity: 0.72;
+  cursor: wait;
+}

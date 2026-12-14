@@ -1,0 +1,185 @@
+---
+import '@/styles/global.css';
+import '@/styles/fonts.css';
+import { getSiteContact, type SiteContactInfo } from '@/lib/site-config';
+
+interface Props {
+  title: string;
+  description?: string;
+  noindex?: boolean;
+  ogImage?: string | null;
+  ogType?: 'website' | 'article';
+  siteContact?: SiteContactInfo;
+}
+
+const {
+  title,
+  description = 'Consultoría contable, fiscal y legal en Coatzacoalcos, México.',
+  noindex = false,
+  ogImage = null,
+  ogType = 'website',
+  siteContact: providedContact,
+} = Astro.props;
+
+const siteName = 'AFM Contadores y Consultores';
+const runtimeEnv = Astro.locals.runtime?.env;
+const siteContact = providedContact ?? (await getSiteContact(runtimeEnv));
+const adminAutenticado = Boolean(Astro.locals.user);
+const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? 'https://www.afmcontadores.com').toString();
+---
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} | {siteName}</title>
+    {description && <meta name="description" content={description} />}
+    {noindex ? (
+      <meta name="robots" content="noindex, nofollow" />
+    ) : (
+      <link rel="canonical" href={canonicalUrl} />
+    )}
+    <meta property="og:site_name" content={siteName} />
+    <meta property="og:title" content={`${title} | ${siteName}`} />
+    {description && <meta property="og:description" content={description} />}
+    <meta property="og:type" content={ogType} />
+    {!noindex && <meta property="og:url" content={canonicalUrl} />}
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    <slot name="head" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="contenedor">
+        <a href="/" class="site-logo">
+          <img src="/assets/img/logo-completo.svg" alt={siteName} />
+        </a>
+        <input type="checkbox" id="menu-toggle" class="menu-toggle" />
+        <nav aria-label="Navegación principal">
+          <a href="/#inicio" data-text="Inicio">Inicio</a>
+          <a href="/#servicios" data-text="Servicios">Servicios</a>
+          <a href="/#calculadora-isr" data-text="Calculadora ISR">Calculadora ISR</a>
+          <a href="/#novedades" data-text="Novedades">Novedades</a>
+          <a href="/#nosotros" data-text="Nosotros">Nosotros</a>
+          <a href="/#contacto" data-text="Contacto">Contacto</a>
+        </nav>
+        <div class="header-acciones">
+          {adminAutenticado && (
+            <a
+              href="/admin"
+              class="header-perfil"
+              aria-label="Panel de administración"
+              title="Panel de administración"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+            </a>
+          )}
+          <label for="menu-toggle" class="menu-btn" aria-label="Abrir menú">
+            <span></span>
+            <span></span>
+            <span></span>
+          </label>
+        </div>
+      </div>
+    </header>
+
+    <main class="contenedor">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="contenedor">
+        <div class="footer-grid">
+          <div class="footer-columna">
+            <h4>Servicios</h4>
+            <ul class="footer-lista-servicios">
+              <li>
+                <img src="/assets/img/icon-arrow.svg" alt="" width="5" height="8" />
+                <a href="/#servicios">Auditoría &amp; Compliance</a>
+              </li>
+              <li>
+                <img src="/assets/img/icon-arrow.svg" alt="" width="5" height="8" />
+                <a href="/#servicios">Fiscal</a>
+              </li>
+              <li>
+                <img src="/assets/img/icon-arrow.svg" alt="" width="5" height="8" />
+                <a href="/#servicios">Legal</a>
+              </li>
+              <li>
+                <img src="/assets/img/icon-arrow.svg" alt="" width="5" height="8" />
+                <a href="/#servicios">Business Process Solutions</a>
+              </li>
+            </ul>
+          </div>
+
+          <div class="footer-columna">
+            <h4>Canales de Atención</h4>
+            <ul class="footer-lista-canales">
+              <li>
+                <img src="/assets/img/icon-footer-phone.svg" alt="" width="14" height="14" />
+                <a href={siteContact.telefonoHref}>Tel: {siteContact.telefonoLocal}</a>
+              </li>
+              <li>
+                <img src="/assets/img/icon-footer-mail.svg" alt="" width="15" height="12" />
+                <a href={`mailto:${siteContact.correo}`}>{siteContact.correo}</a>
+              </li>
+              <li>
+                <img src="/assets/img/icon-footer-location.svg" alt="" width="12" height="15" />
+                <span>División del Norte #505, Col. Emiliano Zapata, Coatzacoalcos, México</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="footer-columna">
+            <h4>Comunidad &amp; Acceso</h4>
+            <p class="footer-comunidad-texto">
+              Manténgase informado a través de nuestras redes sociales
+            </p>
+            <div class="footer-redes">
+              <a
+                href="https://www.facebook.com/AFMAccounting"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook"
+              >
+                <img src="/assets/img/icon-footer-facebook.svg" alt="" width="15" height="15" />
+              </a>
+              <a
+                href="https://www.instagram.com/afmaccouting"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram"
+              >
+                <img src="/assets/img/icon-footer-instagram.svg" alt="" width="15" height="14" />
+              </a>
+              <a
+                href={siteContact.whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="WhatsApp"
+              >
+                <img src="/assets/img/icon-footer-whatsapp.svg" alt="" width="15" height="15" />
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div class="footer-inferior">
+          <p>© AFM Contadores y Consultores. Todos los derechos reservados.</p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
