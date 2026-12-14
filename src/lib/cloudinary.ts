@@ -1,7 +1,12 @@
 import { getEnvVar, requireEnvVar, type RuntimeEnv } from '@/lib/env';
 
 export const MAX_IMAGE_BYTES = 3_670_016; // 3.5 MB
-export const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+export const ALLOWED_IMAGE_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/avif',
+]);
 const ALLOWED_SUBFOLDERS = new Set(['articulos', 'articulos-contenido', 'perfil']);
 
 export interface CloudinaryUploadResult {
@@ -10,6 +15,8 @@ export interface CloudinaryUploadResult {
   width: number;
   height: number;
 }
+
+type DetectedImageMime = 'image/jpeg' | 'image/png' | 'image/webp' | 'image/avif';
 
 function bytesToHex(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
@@ -20,7 +27,16 @@ function bytesToHex(buffer: ArrayBuffer): string {
   return hex;
 }
 
-function detectImageMime(bytes: Uint8Array): 'image/jpeg' | 'image/png' | 'image/webp' | null {
+function bytesToAscii(bytes: Uint8Array, start: number, end: number): string {
+  let out = '';
+  const limit = Math.min(bytes.length, end);
+  for (let i = start; i < limit; i += 1) {
+    out += String.fromCharCode(bytes[i]);
+  }
+  return out;
+}
+
+function detectImageMime(bytes: Uint8Array): DetectedImageMime | null {
   if (bytes.length < 12) return null;
 
   // JPEG: FF D8 FF
@@ -52,6 +68,13 @@ function detectImageMime(bytes: Uint8Array): 'image/jpeg' | 'image/png' | 'image
     bytes[11] === 0x50
   ) {
     return 'image/webp';
+  }
+  // AVIF: ISO BMFF box with "ftyp" at offset 4 and avif/avis brand
+  if (bytesToAscii(bytes, 4, 8) === 'ftyp') {
+    const headerBrands = bytesToAscii(bytes, 8, Math.min(bytes.length, 32));
+    if (headerBrands.includes('avif') || headerBrands.includes('avis')) {
+      return 'image/avif';
+    }
   }
 
   return null;
@@ -87,14 +110,11 @@ export async function validateImageFile(file: File): Promise<string | null> {
   if (file.size > MAX_IMAGE_BYTES) {
     return 'La imagen no debe superar 3.5 MB.';
   }
-  if (file.type && !ALLOWED_IMAGE_MIMES.has(file.type)) {
-    return 'Solo se admiten imágenes en formato JPG, PNG o WebP.';
-  }
 
-  const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const head = new Uint8Array(await file.slice(0, 32).arrayBuffer());
   const detected = detectImageMime(head);
   if (!detected) {
-    return 'El archivo no corresponde a una imagen JPG, PNG o WebP válida.';
+    return 'El archivo no corresponde a una imagen JPG, PNG, WebP o AVIF válida.';
   }
 
   return null;
@@ -105,9 +125,17 @@ export async function uploadImageToCloudinary(
   subfolder: string,
   runtimeEnv?: RuntimeEnv,
 ): Promise<CloudinaryUploadResult> {
-  const validationError = await validateImageFile(file);
-  if (validationError) {
-    throw new Error(validationError);
+  if (file.size <= 0) {
+    throw new Error('El archivo de imagen está vacío.');
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    throw new Error('La imagen no debe superar 3.5 MB.');
+  }
+
+  const rawBuffer = await file.arrayBuffer();
+  const detectedMime = detectImageMime(new Uint8Array(rawBuffer.slice(0, 32)));
+  if (!detectedMime) {
+    throw new Error('El archivo no corresponde a una imagen JPG, PNG, WebP o AVIF válida.');
   }
 
   const cloudName = requireEnvVar(runtimeEnv, 'CLOUDINARY_CLOUD_NAME');
@@ -120,8 +148,17 @@ export async function uploadImageToCloudinary(
 
   const signature = await signCloudinaryParams({ folder, timestamp }, apiSecret);
 
+  const normalizedBlob = new Blob([rawBuffer], { type: detectedMime });
+  const extByMime: Record<DetectedImageMime, string> = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/avif': 'avif',
+  };
+  const uploadFilename = `upload.${extByMime[detectedMime]}`;
+
   const formData = new FormData();
-  formData.append('file', file);
+  formData.append('file', normalizedBlob, uploadFilename);
   formData.append('api_key', apiKey);
   formData.append('timestamp', timestamp);
   formData.append('folder', folder);

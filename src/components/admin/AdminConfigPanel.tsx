@@ -288,7 +288,7 @@ export default function AdminConfigPanel({
                 type="file"
                 id="foto-perfil"
                 name="foto"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,image/avif"
                 onChange={handleFotoChange}
                 disabled={subiendoFoto}
               />
@@ -327,7 +327,7 @@ export default function AdminConfigPanel({
               {errorFoto}
             </p>
           ) : (
-            <p className="cfg-foto-ayuda">JPG, PNG o WebP (máx. 3.5 MB).</p>
+            <p className="cfg-foto-ayuda">JPG, PNG, WebP o AVIF (máx. 3.5 MB).</p>
           )}
 
           <div className="cfg-perfil-enlaces">

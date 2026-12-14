@@ -376,7 +376,7 @@ export default function ArticleEditor({
             )}
             <div>
               <p className="art-ayuda">
-                JPG, PNG o WebP. Máximo 3.5 MB. Recomendado: 1200 × 630 px (se sube a Cloudinary).
+                JPG, PNG, WebP o AVIF. Máximo 3.5 MB. Recomendado: 1200 × 630 px (se sube a Cloudinary).
               </p>
               <label className="art-boton art-boton-suave art-subir" htmlFor="imagen">
                 <img
@@ -392,7 +392,7 @@ export default function ArticleEditor({
                 className="art-solo-lector"
                 type="file"
                 id="imagen"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,image/avif"
                 onChange={handleFeaturedImageUpload}
                 disabled={subiendoPortada}
                 aria-describedby="imagen-error"
@@ -537,7 +537,7 @@ export default function ArticleEditor({
               ref={inlineFileInputRef}
               className="art-solo-lector"
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png,image/webp,image/avif"
               onChange={handleInlineImageUpload}
             />
 
