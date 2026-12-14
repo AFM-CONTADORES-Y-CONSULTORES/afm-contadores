@@ -8,7 +8,8 @@ import {
   verifySessionToken,
 } from '../src/lib/auth';
 import { parsePhoneParts } from '../src/lib/site-config';
-import { MAX_IMAGE_BYTES, validateImageFile } from '../src/lib/cloudinary';
+import { MAX_IMAGE_BYTES, isCloudinaryConfigured, validateImageFile } from '../src/lib/cloudinary';
+import { getEnvVar } from '../src/lib/env';
 
 const TEST_ENV = {
   SESSION_SECRET: '0123456789abcdef0123456789abcdef0123456789abcdef',
@@ -130,5 +131,16 @@ describe('Usuarios — Configuración de contacto y validación de fotografía',
       type: 'image/jpeg',
     });
     assert.match((await validateImageFile(oversized)) ?? '', /3\.5 MB/i);
+  });
+
+  it('lee correctamente variables numéricas de Cloudflare Pages (ej. CLOUDINARY_API_KEY)', () => {
+    const cfRuntimeEnv = {
+      CLOUDINARY_CLOUD_NAME: 'demo-cloud',
+      CLOUDINARY_API_KEY: 439878513524872,
+      CLOUDINARY_API_SECRET: 'secret-value',
+    };
+
+    assert.equal(getEnvVar(cfRuntimeEnv, 'CLOUDINARY_API_KEY'), '439878513524872');
+    assert.equal(isCloudinaryConfigured(cfRuntimeEnv), true);
   });
 });
