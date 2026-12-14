@@ -1,0 +1,24 @@
+---
+import '@/styles/admin-config.css';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import AdminConfigPanel from '@/components/admin/AdminConfigPanel';
+import { getSiteContact } from '@/lib/site-config';
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect('/admin/login');
+}
+
+const runtimeEnv = Astro.locals.runtime?.env;
+const siteContact = await getSiteContact(runtimeEnv);
+---
+<BaseLayout title="Configuración" noindex siteContact={siteContact}>
+  <AdminConfigPanel
+    client:load
+    initialNombre={user.nombre}
+    initialFoto={user.foto}
+    initialCorreoContacto={siteContact.correo}
+    initialTelefonoContacto={siteContact.telefono}
+    initialActualizadoEn={siteContact.actualizadoEn?.toISOString() ?? null}
+  />
+</BaseLayout>

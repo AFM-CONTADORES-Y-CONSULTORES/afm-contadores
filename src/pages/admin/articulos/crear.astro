@@ -1,0 +1,15 @@
+---
+import '@/styles/articulos.css';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ArticleEditor from '@/components/admin/ArticleEditor';
+
+if (!Astro.locals.user) {
+  return Astro.redirect('/admin/login');
+}
+
+const query = Astro.url.searchParams.toString();
+const backUrl = query ? `/admin/articulos?${query}` : '/admin/articulos';
+---
+<BaseLayout title="Crear artículo" noindex>
+  <ArticleEditor client:only="react" mode="create" backUrl={backUrl} />
+</BaseLayout>

@@ -1,0 +1,52 @@
+---
+import '@/styles/login.css';
+import LoginForm from '@/components/admin/LoginForm';
+
+if (Astro.locals.user) {
+  return Astro.redirect('/admin');
+}
+
+const siteName = 'AFM Contadores y Consultores';
+---
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Iniciar sesión | {siteName}</title>
+  </head>
+  <body>
+    <main class="login-layout">
+      <section class="login-visual" aria-label="Información institucional">
+        <a
+          class="login-logo-blanco"
+          href="/"
+          aria-label={`Ir a la página principal de ${siteName}`}
+        >
+          <img src="/assets/img/logo-blanco.svg" alt={siteName} />
+        </a>
+
+        <div class="login-visual-texto">
+          <h1>Respaldo fiscal y tributario.</h1>
+          <p>
+            Accede al panel administrativo de AFM Contadores para gestionar artículos, novedades y
+            los canales de contacto oficiales del despacho.
+          </p>
+        </div>
+      </section>
+
+      <section class="login-panel" aria-label="Formulario de inicio de sesión">
+        <div class="login-caja">
+          <a class="login-logo-color" href="/" aria-label="Ir a la página principal">
+            <img src="/assets/img/logo-completo.svg" alt={siteName} />
+          </a>
+
+          <p class="login-subtitulo">Inicia sesión en tu cuenta</p>
+
+          <LoginForm client:load />
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

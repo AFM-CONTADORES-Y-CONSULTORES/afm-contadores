@@ -1,0 +1,38 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ArticleDetailView from '@/components/ArticleDetailView.astro';
+import { getDb } from '@/db';
+import { getArticleById, listPublishedArticles } from '@/lib/articles';
+
+if (!Astro.locals.user) {
+  return Astro.redirect('/admin/login');
+}
+
+const id = Number(Astro.params.id);
+const db = getDb(Astro.locals.runtime?.env);
+const articulo = Number.isInteger(id) && id > 0 ? await getArticleById(db, id) : null;
+const relacionadas = articulo ? await listPublishedArticles(db, 4, articulo.articuloId) : [];
+const queryContexto = Astro.url.searchParams.toString();
+
+if (!articulo) {
+  Astro.response.status = 404;
+}
+---
+{articulo ? (
+  <BaseLayout title={`Vista previa: ${articulo.titulo}`} noindex>
+    <ArticleDetailView
+      articulo={articulo}
+      relacionadas={relacionadas}
+      vistaPrevia
+      queryContexto={queryContexto}
+    />
+  </BaseLayout>
+) : (
+  <BaseLayout title="Artículo no encontrado" noindex>
+    <section class="art-pagina">
+      <a class="art-volver" href="/admin/articulos">Volver a gestión</a>
+      <h1>Artículo no encontrado</h1>
+      <p>El artículo que intentas previsualizar no existe.</p>
+    </section>
+  </BaseLayout>
+)}

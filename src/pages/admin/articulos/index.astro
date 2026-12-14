@@ -1,0 +1,270 @@
+---
+import '@/styles/articulos.css';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ArticleDeleteButton from '@/components/admin/ArticleDeleteButton';
+import { getDb } from '@/db';
+import {
+  countArticlesByState,
+  listAdminArticles,
+  type ArticleOrder,
+  type ArticleStateFilter,
+} from '@/lib/articles';
+import { formatFechaEs } from '@/lib/dates';
+
+if (!Astro.locals.user) {
+  return Astro.redirect('/admin/login');
+}
+
+const params = Astro.url.searchParams;
+const estadoParam = params.get('estado');
+const estado: ArticleStateFilter = estadoParam === 'borradores' ? 'borradores' : 'publicados';
+const q = (params.get('q') ?? '').trim().slice(0, 180);
+const ordenParam = params.get('orden');
+const orden: ArticleOrder =
+  ordenParam === 'antiguos' || ordenParam === 'titulo' ? ordenParam : 'recientes';
+const pagina = Math.max(1, Number.parseInt(params.get('pagina') ?? '1', 10) || 1);
+
+const avisoParam = params.get('aviso');
+const avisos: Record<string, string> = {
+  publicado: 'El artículo se publicó correctamente.',
+  borrador: 'El borrador se guardó correctamente.',
+  guardado: 'Los cambios se guardaron correctamente.',
+  eliminado: 'El artículo se eliminó permanentemente.',
+};
+const mensaje = avisoParam ? (avisos[avisoParam] ?? '') : '';
+
+const db = getDb(Astro.locals.runtime?.env);
+const [contadores, resultado] = await Promise.all([
+  countArticlesByState(db),
+  listAdminArticles(db, { estado, q, orden, pagina, porPagina: 10 }),
+]);
+
+function buildQuery(overrides: Partial<Record<'estado' | 'q' | 'orden' | 'pagina', string | number>>) {
+  const next = new URLSearchParams();
+  const nextEstado = String(overrides.estado ?? estado);
+  const nextQ = String(overrides.q ?? q);
+  const nextOrden = String(overrides.orden ?? orden);
+  const nextPagina = Number(overrides.pagina ?? resultado.pagina);
+
+  if (nextEstado !== 'publicados') next.set('estado', nextEstado);
+  if (nextQ) next.set('q', nextQ);
+  if (nextOrden !== 'recientes') next.set('orden', nextOrden);
+  if (nextPagina > 1) next.set('pagina', String(nextPagina));
+  const serialized = next.toString();
+  return serialized ? `?${serialized}` : '';
+}
+
+const contextoQuery = buildQuery({});
+const paginasRango: number[] = [];
+for (
+  let p = Math.max(1, resultado.pagina - 2);
+  p <= Math.min(resultado.paginas, resultado.pagina + 2);
+  p += 1
+) {
+  paginasRango.push(p);
+}
+---
+<BaseLayout title="Gestión de artículos" noindex>
+  <section class="art-pagina">
+    <a class="art-volver" href="/admin">
+      <img class="art-icono" src="/assets/img/articulos/volver.svg" alt="" width="14" height="14" />
+      Volver al panel
+    </a>
+
+    <div class="art-encabezado">
+      <h1>Gestión de artículos</h1>
+      <a class="art-boton" href={`/admin/articulos/crear${contextoQuery}`}>
+        <img class="art-icono" src="/assets/img/articulos/crear.svg" alt="" width="14" height="14" />
+        Crear artículo
+      </a>
+    </div>
+
+    {mensaje && (
+      <p class="art-aviso" role="status">
+        {mensaje}
+      </p>
+    )}
+
+    <div class="art-filtros">
+      <nav class="art-pestanas" aria-label="Estado de los artículos">
+        <a
+          href={`/admin/articulos${buildQuery({ estado: 'publicados', pagina: 1 })}`}
+          aria-current={estado === 'publicados' ? 'page' : undefined}
+        >
+          Publicados<span>{contadores.publicados}</span>
+        </a>
+        <a
+          href={`/admin/articulos${buildQuery({ estado: 'borradores', pagina: 1 })}`}
+          aria-current={estado === 'borradores' ? 'page' : undefined}
+        >
+          Borradores<span>{contadores.borradores}</span>
+        </a>
+      </nav>
+
+      <form class="art-busqueda" method="get" action="/admin/articulos">
+        <input type="hidden" name="estado" value={estado} />
+        <label class="art-solo-lector" for="buscar">Buscar artículo</label>
+        <div class="art-buscar-campo">
+          <img
+            class="art-icono"
+            src="/assets/img/articulos/buscar.svg"
+            alt=""
+            width="14"
+            height="14"
+          />
+          <input
+            id="buscar"
+            name="q"
+            type="search"
+            placeholder="Buscar artículo"
+            maxlength="180"
+            value={q}
+          />
+        </div>
+        <label class="art-solo-lector" for="orden">Ordenar artículos</label>
+        <select id="orden" name="orden">
+          <option value="recientes" selected={orden === 'recientes'}>
+            Más recientes
+          </option>
+          <option value="antiguos" selected={orden === 'antiguos'}>
+            Más antiguos
+          </option>
+          <option value="titulo" selected={orden === 'titulo'}>
+            Título A–Z
+          </option>
+        </select>
+        <button class="art-boton art-boton-suave" type="submit">
+          Buscar
+        </button>
+      </form>
+    </div>
+
+    <div class="art-tabla-contenedor">
+      <div class="art-tabla-scroll">
+        <table class="art-tabla">
+          <caption class="art-solo-lector">Artículos {estado}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Artículo / contenido</th>
+              <th scope="col">Autor</th>
+              <th scope="col">Fecha</th>
+              <th scope="col">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {resultado.articulos.map((articulo) => (
+              <tr>
+                <td>
+                  <strong>{articulo.titulo}</strong>
+                  {articulo.resumen && <p>{articulo.resumen}</p>}
+                </td>
+                <td>{articulo.autor}</td>
+                <td>
+                  <span>Modificado</span>
+                  <br />
+                  <time datetime={articulo.actualizadoEn.toISOString()}>
+                    {formatFechaEs(articulo.actualizadoEn)}
+                  </time>
+                </td>
+                <td>
+                  <div class="art-acciones-fila">
+                    <a
+                      class="art-accion"
+                      href={`/admin/articulos/${articulo.articuloId}/editar${contextoQuery}`}
+                      aria-label={`Editar ${articulo.titulo}`}
+                      title={`Editar ${articulo.titulo}`}
+                    >
+                      <img
+                        class="art-icono"
+                        src="/assets/img/articulos/editar.svg"
+                        alt=""
+                        width="16"
+                        height="16"
+                      />
+                    </a>
+                    <a
+                      class="art-accion"
+                      href={`/admin/articulos/${articulo.articuloId}/vista-previa${contextoQuery}`}
+                      aria-label={`Vista previa de ${articulo.titulo}`}
+                      title={`Vista previa de ${articulo.titulo}`}
+                    >
+                      <img
+                        class="art-icono"
+                        src="/assets/img/articulos/ver.svg"
+                        alt=""
+                        width="16"
+                        height="16"
+                      />
+                    </a>
+                    <ArticleDeleteButton
+                      client:load
+                      articuloId={articulo.articuloId}
+                      titulo={articulo.titulo}
+                    />
+                  </div>
+                </td>
+              </tr>
+            ))}
+
+            {resultado.articulos.length === 0 && (
+              <tr>
+                <td colspan="4" class="art-vacio">
+                  {q
+                    ? 'No hay artículos que coincidan con tu búsqueda.'
+                    : 'Todavía no hay artículos en esta sección.'}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="art-paginacion">
+        <p>
+          Mostrando{' '}
+          <strong>{resultado.total ? (resultado.pagina - 1) * 10 + 1 : 0}</strong> a{' '}
+          <strong>{Math.min(resultado.pagina * 10, resultado.total)}</strong> de{' '}
+          <strong>{resultado.total}</strong> artículos
+        </p>
+        <nav aria-label="Paginación">
+          {resultado.pagina > 1 && (
+            <a
+              aria-label="Página anterior"
+              href={`/admin/articulos${buildQuery({ pagina: resultado.pagina - 1 })}`}
+            >
+              <img
+                class="art-icono"
+                src="/assets/img/articulos/anterior.svg"
+                alt=""
+                width="10"
+                height="10"
+              />
+            </a>
+          )}
+          {paginasRango.map((p) => (
+            <a
+              href={`/admin/articulos${buildQuery({ pagina: p })}`}
+              aria-current={p === resultado.pagina ? 'page' : undefined}
+            >
+              {p}
+            </a>
+          ))}
+          {resultado.pagina < resultado.paginas && (
+            <a
+              aria-label="Página siguiente"
+              href={`/admin/articulos${buildQuery({ pagina: resultado.pagina + 1 })}`}
+            >
+              <img
+                class="art-icono"
+                src="/assets/img/articulos/siguiente.svg"
+                alt=""
+                width="10"
+                height="10"
+              />
+            </a>
+          )}
+        </nav>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,46 @@
+---
+import '@/styles/articulos.css';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ArticleEditor from '@/components/admin/ArticleEditor';
+import { getDb } from '@/db';
+import { getArticleById } from '@/lib/articles';
+
+if (!Astro.locals.user) {
+  return Astro.redirect('/admin/login');
+}
+
+const id = Number(Astro.params.id);
+const db = getDb(Astro.locals.runtime?.env);
+const articulo = Number.isInteger(id) && id > 0 ? await getArticleById(db, id) : null;
+
+const query = Astro.url.searchParams.toString();
+const backUrl = query ? `/admin/articulos?${query}` : '/admin/articulos';
+
+if (!articulo) {
+  Astro.response.status = 404;
+}
+---
+{articulo ? (
+  <BaseLayout title={`Editar: ${articulo.titulo}`} noindex>
+    <ArticleEditor
+      client:only="react"
+      mode="edit"
+      articuloId={articulo.articuloId}
+      initialTitulo={articulo.titulo}
+      initialResumen={articulo.resumen}
+      initialImagen={articulo.imagen}
+      initialImagenPublicId={articulo.imagenPublicId}
+      initialContenidoJson={articulo.contenidoJson}
+      initialPublicado={articulo.publicado}
+      backUrl={backUrl}
+    />
+  </BaseLayout>
+) : (
+  <BaseLayout title="Artículo no encontrado" noindex>
+    <section class="art-pagina">
+      <a class="art-volver" href={backUrl}>Volver a gestión</a>
+      <h1>Artículo no encontrado</h1>
+      <p>El artículo solicitado ya no existe o fue eliminado.</p>
+    </section>
+  </BaseLayout>
+)}
