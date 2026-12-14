@@ -415,8 +415,7 @@ export default function ArticleEditor({
             {imagen && <img src={imagen} alt="Vista previa de la imagen destacada" />}
             <div>
               <p className="art-ayuda">
-                JPG, PNG, WebP o AVIF. Máximo 3.5 MB. Recomendado: 1200 × 630 px (se sube a
-                Cloudinary).
+                JPG, PNG, WebP o AVIF. Máximo 3.5 MB. Recomendado: 1200 × 630 px.
               </p>
               <label className="art-boton art-boton-suave art-subir" htmlFor="imagen">
                 <img
