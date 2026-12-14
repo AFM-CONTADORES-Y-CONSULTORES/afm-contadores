@@ -76,7 +76,13 @@ export default function AdminConfigPanel({
         return;
       }
 
-      setFoto(data.foto ?? null);
+      const nextFoto = data.foto ?? null;
+      setFoto(nextFoto);
+      window.dispatchEvent(
+        new CustomEvent('afm:profile-updated', {
+          detail: { foto: nextFoto, nombre: nombrePerfil },
+        }),
+      );
       setMensaje(data.mensaje ?? 'Tu fotografía de perfil se actualizó correctamente.');
     } catch {
       setErrorFoto('No se pudo subir la fotografía en este momento.');
@@ -109,6 +115,11 @@ export default function AdminConfigPanel({
       }
 
       setFoto(null);
+      window.dispatchEvent(
+        new CustomEvent('afm:profile-updated', {
+          detail: { foto: null, nombre: nombrePerfil },
+        }),
+      );
       setMensaje(data.mensaje ?? 'Se eliminó tu fotografía de perfil.');
     } catch {
       setErrorGeneral('No se pudo eliminar la fotografía.');
@@ -156,6 +167,11 @@ export default function AdminConfigPanel({
         setNombre(data.datos.nombre);
         setCorreoContacto(data.datos.correo_contacto);
         setTelefonoContacto(data.datos.telefono_contacto);
+        window.dispatchEvent(
+          new CustomEvent('afm:profile-updated', {
+            detail: { foto, nombre: data.datos.nombre },
+          }),
+        );
       }
       if (data.actualizadoEn) setActualizadoEn(data.actualizadoEn);
       setMensaje(data.mensaje ?? 'La configuración se guardó correctamente.');
@@ -326,9 +342,9 @@ export default function AdminConfigPanel({
             <p className="cfg-error" role="alert">
               {errorFoto}
             </p>
-          ) : (
+          ) : !foto ? (
             <p className="cfg-foto-ayuda">JPG, PNG, WebP o AVIF (máx. 3.5 MB).</p>
-          )}
+          ) : null}
 
           <div className="cfg-perfil-enlaces">
             <a className="cfg-enlace-panel" href="/admin/articulos">

@@ -24,7 +24,8 @@ const {
 const siteName = 'AFM Contadores y Consultores';
 const runtimeEnv = Astro.locals.runtime?.env;
 const siteContact = providedContact ?? (await getSiteContact(runtimeEnv));
-const adminAutenticado = Boolean(Astro.locals.user);
+const adminUser = Astro.locals.user;
+const adminInicial = (adminUser?.nombre.trim().charAt(0) || 'A').toUpperCase();
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? 'https://www.afmcontadores.com').toString();
 ---
 <!DOCTYPE html>
@@ -63,27 +64,25 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? 'https://www.afmc
           <a href="/#contacto" data-text="Contacto">Contacto</a>
         </nav>
         <div class="header-acciones">
-          {adminAutenticado && (
+          {adminUser && (
             <a
               href="/admin"
               class="header-perfil"
-              aria-label="Panel de administración"
-              title="Panel de administración"
+              data-header-perfil
+              aria-label={`Panel de administración — ${adminUser.nombre}`}
+              title={`Panel de administración (${adminUser.nombre})`}
             >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                <circle cx="12" cy="7" r="4"></circle>
-              </svg>
+              {adminUser.foto ? (
+                <img
+                  class="header-perfil-img"
+                  src={adminUser.foto}
+                  alt={`Fotografía de ${adminUser.nombre}`}
+                />
+              ) : (
+                <span class="header-perfil-inicial" aria-hidden="true">
+                  {adminInicial}
+                </span>
+              )}
             </a>
           )}
           <label for="menu-toggle" class="menu-btn" aria-label="Abrir menú">
@@ -181,5 +180,33 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? 'https://www.afmc
         </div>
       </div>
     </footer>
+
+    {adminUser && (
+      <script is:inline>
+        window.addEventListener('afm:profile-updated', function (event) {
+          var detail = event && event.detail;
+          var link = document.querySelector('[data-header-perfil]');
+          if (!detail || !link) return;
+          var nombre = typeof detail.nombre === 'string' && detail.nombre.trim() ? detail.nombre.trim() : 'Administrador';
+          var foto = typeof detail.foto === 'string' && detail.foto.trim() ? detail.foto.trim() : null;
+          link.setAttribute('aria-label', 'Panel de administración — ' + nombre);
+          link.setAttribute('title', 'Panel de administración (' + nombre + ')');
+          link.textContent = '';
+          if (foto) {
+            var img = document.createElement('img');
+            img.className = 'header-perfil-img';
+            img.src = foto;
+            img.alt = 'Fotografía de ' + nombre;
+            link.appendChild(img);
+          } else {
+            var span = document.createElement('span');
+            span.className = 'header-perfil-inicial';
+            span.setAttribute('aria-hidden', 'true');
+            span.textContent = nombre.charAt(0).toUpperCase() || 'A';
+            link.appendChild(span);
+          }
+        });
+      </script>
+    )}
   </body>
 </html>
