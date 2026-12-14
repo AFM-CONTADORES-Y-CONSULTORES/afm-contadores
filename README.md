@@ -94,20 +94,14 @@ pnpm dlx wrangler pages deploy dist --project-name=afmcontadores-web --branch=ma
 ```
 *(o usando el script `pnpm deploy:prod`)*
 
-### Automatización con GitHub Actions
-El flujo [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) despliega automáticamente:
-* Push a `develop` → **Preview** en `afmcontadores-web`
-* Push a `main` → **Production** en `afmcontadores-web`
-
-Configura en tu repositorio privado de GitHub (**Settings → Secrets and variables → Actions**):
-* **Secrets:** `CLOUDFLARE_API_TOKEN` (permiso *Cloudflare Pages: Edit*) y `CLOUDFLARE_ACCOUNT_ID`
-* **Variables:** `PUBLIC_WEB3FORMS_ACCESS_KEY` (y opcionalmente `PUBLIC_HCAPTCHA_SITEKEY`)
-
 ---
 
-## Scripts útiles
+## Pruebas
+
+Consulta el plan completo de pruebas funcionales, de seguridad y aceptación en [tests/PLAN_PRUEBAS.md](tests/PLAN_PRUEBAS.md).
 
 ```bash
+pnpm test         # Suite automatizada de usuarios y artículos
 pnpm check        # Diagnóstico de tipos Astro + TypeScript
 pnpm typecheck    # Validación estricta con tsc --noEmit
 pnpm build        # Compilación SSR para Cloudflare Pages (dist/)
