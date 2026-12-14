@@ -1,0 +1,88 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ArticleDetailView from '@/components/ArticleDetailView.astro';
+import { getDb, hasDatabaseConfig } from '@/db';
+import {
+  getPublishedArticleBySlug,
+  listPublishedArticles,
+  type ArticleDetail,
+  type ArticleSummary,
+} from '@/lib/articles';
+import { extractVisibleSummary } from '@/lib/articles-content';
+
+const slug = Astro.params.slug?.trim() ?? '';
+const runtimeEnv = Astro.locals.runtime?.env;
+
+let articulo: ArticleDetail | null = null;
+let relacionadas: ArticleSummary[] = [];
+
+if (slug && hasDatabaseConfig(runtimeEnv)) {
+  try {
+    const db = getDb(runtimeEnv);
+    articulo = await getPublishedArticleBySlug(db, slug);
+    if (articulo) {
+      relacionadas = await listPublishedArticles(db, 4, articulo.articuloId);
+    }
+  } catch (error) {
+    console.error('Error al cargar artículo público:', error);
+  }
+}
+
+if (!articulo) {
+  Astro.response.status = 404;
+}
+
+const descripcion = articulo
+  ? extractVisibleSummary(articulo.resumen, articulo.contenidoHtml, 155)
+  : 'Artículo no encontrado.';
+
+const canonicalUrl = new URL(
+  Astro.url.pathname,
+  Astro.site ?? 'https://www.afmcontadores.com',
+).toString();
+
+const jsonLd = articulo
+  ? JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: articulo.titulo,
+      description: descripcion,
+      image: articulo.imagen ? [articulo.imagen] : undefined,
+      datePublished: (articulo.publicadoEn ?? articulo.creadoEn).toISOString(),
+      dateModified: articulo.actualizadoEn.toISOString(),
+      author: {
+        '@type': 'Person',
+        name: articulo.autor,
+      },
+      publisher: {
+        '@type': 'Organization',
+        name: 'AFM Contadores y Consultores',
+        url: 'https://www.afmcontadores.com',
+      },
+      mainEntityOfPage: canonicalUrl,
+    })
+  : null;
+---
+{articulo ? (
+  <BaseLayout
+    title={articulo.titulo}
+    description={descripcion}
+    ogImage={articulo.imagen}
+    ogType="article"
+  >
+    {jsonLd && <script slot="head" type="application/ld+json" set:html={jsonLd} />}
+    <ArticleDetailView articulo={articulo} relacionadas={relacionadas} />
+  </BaseLayout>
+) : (
+  <BaseLayout title="Artículo no encontrado" description={descripcion} noindex>
+    <section style="padding: 72px 0; text-align: center;">
+      <h1>Artículo no encontrado</h1>
+      <p style="margin: 16px 0 28px; color: var(--color-secundario-dark);">
+        La publicación que buscas no existe o fue retirada.
+      </p>
+      <a href="/" class="btn-enviar" style="display: inline-flex; text-decoration: none;">
+        Volver al inicio
+      </a>
+    </section>
+  </BaseLayout>
+)}

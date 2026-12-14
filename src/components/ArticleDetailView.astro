@@ -1,0 +1,126 @@
+---
+import '@/styles/articulos.css';
+import type { ArticleDetail, ArticleSummary } from '@/lib/articles';
+import { formatFechaEs } from '@/lib/dates';
+
+interface Props {
+  articulo: ArticleDetail;
+  relacionadas: ArticleSummary[];
+  vistaPrevia?: boolean;
+  queryContexto?: string;
+}
+
+const { articulo, relacionadas, vistaPrevia = false, queryContexto = '' } = Astro.props;
+const fechaDetalle = articulo.publicadoEn ?? articulo.creadoEn;
+const gestionUrl = queryContexto ? `/admin/articulos?${queryContexto}` : '/admin/articulos';
+const editarUrl = queryContexto
+  ? `/admin/articulos/${articulo.articuloId}/editar?${queryContexto}`
+  : `/admin/articulos/${articulo.articuloId}/editar`;
+---
+<article class="art-detalle art-pagina">
+  {vistaPrevia ? (
+    <>
+      <a class="art-volver" href={gestionUrl}>
+        <img
+          class="art-icono"
+          src="/assets/img/articulos/volver.svg"
+          alt=""
+          width="14"
+          height="14"
+        />
+        Volver a gestión
+      </a>
+      <p class="art-aviso">
+        Vista previa{!articulo.publicado ? ' de borrador: este artículo todavía no es público' : ''}.{' '}
+        <a href={editarUrl}>Editar artículo</a>
+      </p>
+    </>
+  ) : (
+    <a class="art-volver" href="/">
+      <img
+        class="art-icono"
+        src="/assets/img/articulos/volver.svg"
+        alt=""
+        width="14"
+        height="14"
+      />
+      Página principal
+    </a>
+  )}
+
+  <h1>{articulo.titulo}</h1>
+
+  <div class="art-metadatos">
+    {articulo.publicado ? (
+      <span>
+        <img
+          class="art-icono"
+          src="/assets/img/articulos/calendario.svg"
+          alt=""
+          width="14"
+          height="14"
+        />
+        <time datetime={fechaDetalle.toISOString()}>{formatFechaEs(fechaDetalle)}</time>
+      </span>
+    ) : (
+      <span>Borrador sin publicar</span>
+    )}
+
+    <span>
+      <img
+        class="art-icono"
+        src="/assets/img/articulos/autor.svg"
+        alt=""
+        width="14"
+        height="14"
+      />
+      {articulo.autor}
+    </span>
+
+    <span>
+      <img
+        class="art-icono"
+        src="/assets/img/articulos/reloj.svg"
+        alt=""
+        width="14"
+        height="14"
+      />
+      {articulo.minutosLectura} {articulo.minutosLectura === 1 ? 'minuto' : 'minutos'} de lectura
+    </span>
+  </div>
+
+  <div class="art-detalle-columnas">
+    <div class="art-contenido" set:html={articulo.contenidoHtml} />
+
+    {relacionadas.length > 0 && (
+      <aside class="art-relacionadas" aria-labelledby="relacionadas-titulo">
+        <h2 id="relacionadas-titulo">Publicaciones relacionadas</h2>
+        {relacionadas.map((relacionada) => {
+          const fechaRel = relacionada.publicadoEn ?? relacionada.creadoEn;
+          const hrefRel = vistaPrevia
+            ? queryContexto
+              ? `/admin/articulos/${relacionada.articuloId}/vista-previa?${queryContexto}`
+              : `/admin/articulos/${relacionada.articuloId}/vista-previa`
+            : `/articulos/${encodeURIComponent(relacionada.slug)}`;
+
+          return (
+            <a href={hrefRel}>
+              <span class="art-fecha-relacionada">
+                <img
+                  class="art-icono"
+                  src="/assets/img/articulos/calendario-relacionada.svg"
+                  alt=""
+                  width="14"
+                  height="14"
+                />
+                {formatFechaEs(fechaRel)}
+              </span>
+              <h3>{relacionada.titulo}</h3>
+              <span>{relacionada.minutosLectura} min de lectura</span>
+            </a>
+          );
+        })}
+      </aside>
+    )}
+  </div>
+</article>
