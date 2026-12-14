@@ -23,6 +23,7 @@
 .nota {
   margin-top: 16px;
   font-size: 0.75rem;
+  font-style: italic;
   color: var(--color-secundario-dark);
   line-height: 1.5;
 }
