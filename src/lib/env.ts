@@ -1,11 +1,11 @@
-export type RuntimeEnv = Record<string, string | undefined>;
+export type RuntimeEnv = object;
 
 /**
  * Reads an environment variable in both Cloudflare Pages (locals.runtime.env)
  * and local Astro dev (import.meta.env / process.env).
  */
 export function getEnvVar(runtimeEnv: RuntimeEnv | undefined, key: string): string {
-  const fromRuntime = runtimeEnv?.[key];
+  const fromRuntime = (runtimeEnv as Record<string, unknown> | undefined)?.[key];
   if (typeof fromRuntime === 'string' && fromRuntime.length > 0) {
     return fromRuntime;
   }

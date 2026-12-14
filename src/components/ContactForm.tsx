@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import styles from './ContactForm.module.css';
 
 interface ContactFormProps {
@@ -87,7 +87,7 @@ export default function ContactForm({
     };
   }, [hcaptchaSitekey]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     setExito('');
 

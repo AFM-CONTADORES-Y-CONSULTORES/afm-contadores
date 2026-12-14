@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import {
   calcularIsr2026,
   formatMxn,
@@ -14,7 +14,7 @@ export default function IsrCalculator() {
   const [error, setError] = useState('');
   const [resultado, setResultado] = useState<ResultadoIsr | null>(null);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     const limpio = ingreso.trim();
 
