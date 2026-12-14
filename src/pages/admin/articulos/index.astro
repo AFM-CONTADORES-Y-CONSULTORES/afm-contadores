@@ -16,6 +16,7 @@ if (!Astro.locals.user) {
 }
 
 const params = Astro.url.searchParams;
+const desdeInicio = params.get('desde') === 'inicio';
 const estadoParam = params.get('estado');
 const estado: ArticleStateFilter = estadoParam === 'borradores' ? 'borradores' : 'publicados';
 const q = (params.get('q') ?? '').trim().slice(0, 180);
@@ -46,6 +47,7 @@ function buildQuery(overrides: Partial<Record<'estado' | 'q' | 'orden' | 'pagina
   const nextOrden = String(overrides.orden ?? orden);
   const nextPagina = Number(overrides.pagina ?? resultado.pagina);
 
+  if (desdeInicio) next.set('desde', 'inicio');
   if (nextEstado !== 'publicados') next.set('estado', nextEstado);
   if (nextQ) next.set('q', nextQ);
   if (nextOrden !== 'recientes') next.set('orden', nextOrden);
@@ -66,9 +68,9 @@ for (
 ---
 <BaseLayout title="Gestión de artículos" noindex>
   <section class="art-pagina">
-    <a class="art-volver" href="/admin">
+    <a class="art-volver" href={desdeInicio ? '/#novedades' : '/admin'}>
       <img class="art-icono" src="/assets/img/articulos/volver.svg" alt="" width="14" height="14" />
-      Volver al panel
+      {desdeInicio ? 'Volver a la página principal' : 'Volver al panel'}
     </a>
 
     <div class="art-encabezado">
@@ -102,6 +104,7 @@ for (
       </nav>
 
       <form class="art-busqueda" method="get" action="/admin/articulos">
+        {desdeInicio && <input type="hidden" name="desde" value="inicio" />}
         <input type="hidden" name="estado" value={estado} />
         <label class="art-solo-lector" for="buscar">Buscar artículo</label>
         <div class="art-buscar-campo">
