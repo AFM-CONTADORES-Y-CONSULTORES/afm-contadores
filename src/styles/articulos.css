@@ -625,6 +625,7 @@
   margin-bottom: 0;
 }
 .art-contenido img {
+  display: block;
   max-width: 100%;
   height: auto;
   margin: 32px auto;

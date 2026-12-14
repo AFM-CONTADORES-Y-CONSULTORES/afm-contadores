@@ -11,6 +11,46 @@ import Placeholder from '@tiptap/extension-placeholder';
 import { ARTICULO_RESUMEN_MAX, ARTICULO_TITULO_MAX } from '@/lib/articles-content';
 import styles from './ArticleEditor.module.css';
 
+const IMAGE_SIZE_PRESETS = [
+  { label: '25%', value: 25 },
+  { label: '50%', value: 50 },
+  { label: '75%', value: 75 },
+  { label: '100%', value: 100 },
+] as const;
+
+function parseWidthPercent(raw: unknown): number {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return Math.max(15, Math.min(100, Math.round(raw)));
+  }
+  if (typeof raw === 'string') {
+    const match = raw.trim().match(/^(\d{2,3})%$/);
+    if (match) {
+      return Math.max(15, Math.min(100, Number(match[1])));
+    }
+  }
+  return 100;
+}
+
+const ResizableImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      width: {
+        default: '100%',
+        parseHTML: (element) =>
+          element.style.width || element.getAttribute('data-width') || '100%',
+        renderHTML: (attributes) => {
+          const width = `${parseWidthPercent(attributes.width)}%`;
+          return {
+            'data-width': width,
+            style: `width: ${width}; max-width: 100%; height: auto;`,
+          };
+        },
+      },
+    };
+  },
+});
+
 interface ArticleEditorProps {
   mode: 'create' | 'edit';
   articuloId?: number;
@@ -40,7 +80,6 @@ export default function ArticleEditor({
   const [imagenPublicId, setImagenPublicId] = useState<string | null>(initialImagenPublicId);
 
   const [subiendoPortada, setSubiendoPortada] = useState(false);
-  const [subiendoInline, setSubiendoInline] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [errores, setErrores] = useState<Record<string, string>>({});
 
@@ -50,15 +89,15 @@ export default function ArticleEditor({
   const [linkError, setLinkError] = useState('');
 
   const imageUrlDialogRef = useRef<HTMLDialogElement | null>(null);
+  const [editingSelectedImage, setEditingSelectedImage] = useState(false);
   const [inlineImageUrl, setInlineImageUrl] = useState('');
   const [inlineImageAlt, setInlineImageAlt] = useState('');
+  const [inlineImageWidth, setInlineImageWidth] = useState(100);
   const [inlineImageError, setInlineImageError] = useState('');
 
   const tableDialogRef = useRef<HTMLDialogElement | null>(null);
   const [tableRows, setTableRows] = useState(3);
   const [tableCols, setTableCols] = useState(3);
-
-  const inlineFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const editor = useEditor({
     extensions: [
@@ -71,7 +110,7 @@ export default function ArticleEditor({
           rel: 'noopener noreferrer',
         },
       }),
-      Image.configure({
+      ResizableImage.configure({
         allowBase64: false,
       }),
       Table.configure({
@@ -91,29 +130,6 @@ export default function ArticleEditor({
     immediatelyRender: false,
   });
 
-  async function uploadToCloudinary(file: File, folder: 'articulos' | 'articulos-contenido') {
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('folder', folder);
-
-    const response = await fetch('/api/admin/upload-image', {
-      method: 'POST',
-      body: formData,
-    });
-
-    const data = (await response.json()) as {
-      url?: string;
-      publicId?: string;
-      error?: string;
-    };
-
-    if (!response.ok || !data.url) {
-      throw new Error(data.error ?? 'No se pudo subir la imagen.');
-    }
-
-    return { url: data.url, publicId: data.publicId ?? null };
-  }
-
   async function handleFeaturedImageUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -126,9 +142,27 @@ export default function ArticleEditor({
     setSubiendoPortada(true);
 
     try {
-      const uploaded = await uploadToCloudinary(file, 'articulos');
-      setImagen(uploaded.url);
-      setImagenPublicId(uploaded.publicId);
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('folder', 'articulos');
+
+      const response = await fetch('/api/admin/upload-image', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = (await response.json()) as {
+        url?: string;
+        publicId?: string;
+        error?: string;
+      };
+
+      if (!response.ok || !data.url) {
+        throw new Error(data.error ?? 'No se pudo subir la imagen destacada.');
+      }
+
+      setImagen(data.url);
+      setImagenPublicId(data.publicId ?? null);
     } catch (err) {
       setErrores((prev) => ({
         ...prev,
@@ -136,25 +170,6 @@ export default function ArticleEditor({
       }));
     } finally {
       setSubiendoPortada(false);
-      event.target.value = '';
-    }
-  }
-
-  async function handleInlineImageUpload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file || !editor) return;
-
-    setSubiendoInline(true);
-    try {
-      const uploaded = await uploadToCloudinary(file, 'articulos-contenido');
-      editor.chain().focus().setImage({ src: uploaded.url, alt: file.name }).run();
-    } catch (err) {
-      setErrores((prev) => ({
-        ...prev,
-        general: err instanceof Error ? err.message : 'No se pudo subir la imagen interior.',
-      }));
-    } finally {
-      setSubiendoInline(false);
       event.target.value = '';
     }
   }
@@ -194,8 +209,20 @@ export default function ArticleEditor({
   }
 
   function openImageUrlDialog() {
-    setInlineImageUrl('');
-    setInlineImageAlt('');
+    if (!editor) return;
+    const isImageSelected = editor.isActive('image');
+    if (isImageSelected) {
+      const attrs = editor.getAttributes('image');
+      setEditingSelectedImage(true);
+      setInlineImageUrl(typeof attrs.src === 'string' ? attrs.src : '');
+      setInlineImageAlt(typeof attrs.alt === 'string' ? attrs.alt : '');
+      setInlineImageWidth(parseWidthPercent(attrs.width));
+    } else {
+      setEditingSelectedImage(false);
+      setInlineImageUrl('');
+      setInlineImageAlt('');
+      setInlineImageWidth(100);
+    }
     setInlineImageError('');
     imageUrlDialogRef.current?.showModal();
   }
@@ -216,7 +243,20 @@ export default function ArticleEditor({
       return;
     }
 
-    editor.chain().focus().setImage({ src: trimmed, alt: inlineImageAlt.trim() }).run();
+    const width = `${parseWidthPercent(inlineImageWidth)}%`;
+    const alt = inlineImageAlt.trim();
+
+    if (editingSelectedImage && editor.isActive('image')) {
+      editor.chain().focus().updateAttributes('image', { src: trimmed, alt, width }).run();
+    } else {
+      editor
+        .chain()
+        .focus()
+        .setImage({ src: trimmed, alt })
+        .updateAttributes('image', { width })
+        .run();
+    }
+
     imageUrlDialogRef.current?.close();
   }
 
@@ -230,7 +270,7 @@ export default function ArticleEditor({
   }
 
   async function submitArticle(accion: 'borrador' | 'publicar' | 'guardar') {
-    if (!editor || guardando || subiendoPortada || subiendoInline) return;
+    if (!editor || guardando || subiendoPortada) return;
     setErrores({});
     setGuardando(true);
 
@@ -289,6 +329,11 @@ export default function ArticleEditor({
   }
 
   const inTable = Boolean(editor?.isActive('table'));
+  const onImage = Boolean(editor?.isActive('image'));
+  const selectedImageWidth = onImage
+    ? parseWidthPercent(editor?.getAttributes('image').width)
+    : 100;
+  const previewUrlValid = /^https:\/\/\S+/i.test(inlineImageUrl.trim());
   const errorEntries = Object.entries(errores);
 
   return (
@@ -306,11 +351,7 @@ export default function ArticleEditor({
 
       <h1>{mode === 'edit' ? 'Editar artículo' : 'Crear artículo'}</h1>
 
-      <form
-        className="art-formulario"
-        onSubmit={(e) => e.preventDefault()}
-        noValidate
-      >
+      <form className="art-formulario" onSubmit={(e) => e.preventDefault()} noValidate>
         {errorEntries.length > 0 && (
           <div className="art-errores" role="alert">
             <p>No se guardaron los cambios. Revisa lo siguiente:</p>
@@ -371,12 +412,11 @@ export default function ArticleEditor({
             Imagen destacada <span className="art-ayuda">(obligatoria al publicar)</span>
           </label>
           <div className="art-imagen-campo">
-            {imagen && (
-              <img src={imagen} alt="Vista previa de la imagen destacada" />
-            )}
+            {imagen && <img src={imagen} alt="Vista previa de la imagen destacada" />}
             <div>
               <p className="art-ayuda">
-                JPG, PNG, WebP o AVIF. Máximo 3.5 MB. Recomendado: 1200 × 630 px (se sube a Cloudinary).
+                JPG, PNG, WebP o AVIF. Máximo 3.5 MB. Recomendado: 1200 × 630 px (se sube a
+                Cloudinary).
               </p>
               <label className="art-boton art-boton-suave art-subir" htmlFor="imagen">
                 <img
@@ -506,22 +546,12 @@ export default function ArticleEditor({
             </button>
             <button
               type="button"
-              className={styles.toolbarBtn}
-              onClick={() => inlineFileInputRef.current?.click()}
-              disabled={subiendoInline}
-              aria-label="Subir imagen al artículo"
-              title="Subir imagen a Cloudinary"
-            >
-              + Imagen
-            </button>
-            <button
-              type="button"
-              className={styles.toolbarBtn}
+              className={`${styles.toolbarBtn} ${onImage ? styles.toolbarBtnActive : ''}`}
               onClick={openImageUrlDialog}
-              aria-label="Insertar imagen por URL"
-              title="Insertar imagen mediante URL HTTPS"
+              aria-label="Insertar o editar imagen mediante URL"
+              title="Insertar o ajustar imagen por URL HTTPS"
             >
-              URL Img
+              Imagen
             </button>
             <button
               type="button"
@@ -532,57 +562,58 @@ export default function ArticleEditor({
             >
               Tabla
             </button>
-
-            <input
-              ref={inlineFileInputRef}
-              className="art-solo-lector"
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/avif"
-              onChange={handleInlineImageUpload}
-            />
-
-            {subiendoInline && (
-              <span className={styles.uploadStatus}>Subiendo imagen...</span>
-            )}
           </div>
+
+          {onImage && editor && (
+            <div className="art-tabla-controles" aria-label="Tamaño de la imagen seleccionada">
+              <span>Imagen ({selectedImageWidth}%):</span>
+              {IMAGE_SIZE_PRESETS.map((preset) => (
+                <button
+                  key={preset.value}
+                  type="button"
+                  onClick={() =>
+                    editor
+                      .chain()
+                      .focus()
+                      .updateAttributes('image', { width: `${preset.value}%` })
+                      .run()
+                  }
+                >
+                  {preset.label}
+                </button>
+              ))}
+              <button type="button" onClick={openImageUrlDialog}>
+                Editar imagen
+              </button>
+              <button
+                type="button"
+                className="art-tabla-eliminar"
+                onClick={() => editor.chain().focus().deleteSelection().run()}
+              >
+                Quitar imagen
+              </button>
+            </div>
+          )}
 
           {inTable && editor && (
             <div className="art-tabla-controles" aria-label="Acciones de tabla">
               <span>Tabla:</span>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().addRowBefore().run()}
-              >
+              <button type="button" onClick={() => editor.chain().focus().addRowBefore().run()}>
                 + Fila arriba
               </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().addRowAfter().run()}
-              >
+              <button type="button" onClick={() => editor.chain().focus().addRowAfter().run()}>
                 + Fila abajo
               </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().addColumnBefore().run()}
-              >
+              <button type="button" onClick={() => editor.chain().focus().addColumnBefore().run()}>
                 + Col. izq.
               </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().addColumnAfter().run()}
-              >
+              <button type="button" onClick={() => editor.chain().focus().addColumnAfter().run()}>
                 + Col. der.
               </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().deleteRow().run()}
-              >
+              <button type="button" onClick={() => editor.chain().focus().deleteRow().run()}>
                 Quitar fila
               </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().deleteColumn().run()}
-              >
+              <button type="button" onClick={() => editor.chain().focus().deleteColumn().run()}>
                 Quitar col.
               </button>
               <button
@@ -699,16 +730,19 @@ export default function ArticleEditor({
         aria-labelledby="imagen-interior-titulo"
       >
         <form onSubmit={applyInlineImageUrl}>
-          <h2 id="imagen-interior-titulo">Insertar imagen por URL</h2>
+          <h2 id="imagen-interior-titulo">
+            {editingSelectedImage ? 'Editar imagen' : 'Insertar imagen'}
+          </h2>
           <label htmlFor="imagen-url">URL HTTPS de la imagen</label>
           <input
             id="imagen-url"
             type="url"
             required
-            placeholder="https://res.cloudinary.com/..."
+            placeholder="https://ejemplo.com/imagen.jpg"
             value={inlineImageUrl}
             onChange={(e) => setInlineImageUrl(e.target.value)}
           />
+
           <label htmlFor="imagen-alt" style={{ display: 'block', marginTop: 12 }}>
             Texto alternativo (opcional)
           </label>
@@ -719,6 +753,48 @@ export default function ArticleEditor({
             value={inlineImageAlt}
             onChange={(e) => setInlineImageAlt(e.target.value)}
           />
+
+          <div className={styles.sizeSection}>
+            <div className={styles.sizeHeader}>
+              <label htmlFor="imagen-ancho">Tamaño en el artículo</label>
+              <span className={styles.sizeValue}>{inlineImageWidth}%</span>
+            </div>
+            <div className={styles.sizePresets}>
+              {IMAGE_SIZE_PRESETS.map((preset) => (
+                <button
+                  key={preset.value}
+                  type="button"
+                  className={`${styles.sizePresetBtn} ${
+                    inlineImageWidth === preset.value ? styles.sizePresetActive : ''
+                  }`}
+                  onClick={() => setInlineImageWidth(preset.value)}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+            <input
+              id="imagen-ancho"
+              className={styles.sizeRange}
+              type="range"
+              min={15}
+              max={100}
+              step={5}
+              value={inlineImageWidth}
+              onChange={(e) => setInlineImageWidth(Number(e.target.value))}
+            />
+          </div>
+
+          {previewUrlValid && (
+            <div className={styles.imagePreviewBox}>
+              <img
+                src={inlineImageUrl.trim()}
+                alt={inlineImageAlt.trim() || 'Vista previa'}
+                style={{ width: `${inlineImageWidth}%` }}
+              />
+            </div>
+          )}
+
           <p className="art-error" role="alert">
             {inlineImageError}
           </p>
@@ -731,7 +807,7 @@ export default function ArticleEditor({
               Cancelar
             </button>
             <button className="art-boton" type="submit">
-              Insertar
+              {editingSelectedImage ? 'Aplicar cambios' : 'Insertar'}
             </button>
           </div>
         </form>

@@ -7,7 +7,7 @@ export const ALLOWED_IMAGE_MIMES = new Set([
   'image/webp',
   'image/avif',
 ]);
-const ALLOWED_SUBFOLDERS = new Set(['articulos', 'articulos-contenido', 'perfil']);
+const ALLOWED_SUBFOLDERS = new Set(['articulos', 'perfil']);
 
 export interface CloudinaryUploadResult {
   url: string;

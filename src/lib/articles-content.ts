@@ -127,6 +127,23 @@ function renderChildren(node: TiptapNode): string {
   return node.content.map((child) => renderNode(child)).join('');
 }
 
+function parseSafeImageWidth(rawWidth: unknown): string | null {
+  if (typeof rawWidth === 'number' && Number.isFinite(rawWidth)) {
+    const clamped = Math.round(Math.max(15, Math.min(100, rawWidth)));
+    return `${clamped}%`;
+  }
+  if (typeof rawWidth === 'string') {
+    const match = rawWidth.trim().match(/^(\d{2,3})%$/);
+    if (match) {
+      const value = Number(match[1]);
+      if (value >= 15 && value <= 100) {
+        return `${value}%`;
+      }
+    }
+  }
+  return null;
+}
+
 function renderNode(node: TiptapNode): string {
   if (!node || typeof node.type !== 'string') return '';
 
@@ -172,8 +189,10 @@ function renderNode(node: TiptapNode): string {
       if (!src || !isSafeImageUrl(src)) return '';
       const alt = typeof node.attrs?.alt === 'string' ? node.attrs.alt.trim() : '';
       const title = typeof node.attrs?.title === 'string' ? node.attrs.title.trim() : '';
+      const width = parseSafeImageWidth(node.attrs?.width);
       const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
-      return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}"${titleAttr} loading="lazy">`;
+      const styleAttr = width && width !== '100%' ? ` style="width: ${width};"` : '';
+      return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}"${titleAttr}${styleAttr} loading="lazy">`;
     }
     case 'table':
       return renderTable(node);
