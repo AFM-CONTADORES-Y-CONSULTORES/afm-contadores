@@ -100,6 +100,8 @@ pnpm dlx wrangler pages deploy dist --project-name=afmcontadores-web --branch=ma
 
 Consulta el plan completo de pruebas funcionales, de seguridad y aceptación en [tests/PLAN_PRUEBAS.md](tests/PLAN_PRUEBAS.md).
 
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) ejecuta automáticamente `pnpm test`, `pnpm typecheck`, `pnpm check` y `pnpm build` en cada *push* y *pull request* a `main` o `develop` (sin realizar despliegues ni requerir secretos).
+
 ```bash
 pnpm test         # Suite automatizada de usuarios y artículos
 pnpm check        # Diagnóstico de tipos Astro + TypeScript
