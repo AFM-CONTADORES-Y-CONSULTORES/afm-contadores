@@ -1724,3 +1724,8 @@ button {
   width: 100%;
   padding-left: 36px;
 }
+/* Enlace al ERP en la barra de navegacion */
+.site-header nav a.nav-erp {
+  color: var(--color-primario-normal);
+  font-weight: 600;
+}
